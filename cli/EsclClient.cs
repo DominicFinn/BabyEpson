@@ -1,9 +1,10 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Security;
 using System.Text;
 using System.Xml;
 
-namespace EsclScan;
+namespace BabyEpson;
 
 sealed class EsclException(string message) : Exception(message);
 
@@ -11,7 +12,7 @@ sealed record ScannedDocument(byte[] Data, string? ContentType);
 
 /// <summary>
 /// Minimal eSCL client: GET ScannerCapabilities / ScannerStatus, POST ScanJobs,
-/// GET {job}/NextDocument until 404, DELETE {job} to cancel.
+/// GET {job}/NextDocument until 404, DELETE {job} when finished with it.
 /// </summary>
 sealed class EsclClient : IDisposable
 {
@@ -79,7 +80,8 @@ sealed class EsclClient : IDisposable
     public async Task<Uri> CreateJobAsync(string settingsXml, CancellationToken ct)
     {
         var url = new Uri(BaseUri, "ScanJobs");
-        var giveUpAt = DateTime.UtcNow.AddSeconds(30);
+        var waiting = Stopwatch.StartNew();
+        bool clearedLeftovers = false;
 
         while (true)
         {
@@ -94,9 +96,16 @@ sealed class EsclClient : IDisposable
                 return JobUri(location);
             }
 
-            // Busy finishing a previous job: wait and retry.
-            if (resp.StatusCode == HttpStatusCode.ServiceUnavailable && DateTime.UtcNow < giveUpAt)
+            // Busy. Normally it's finishing the last job and is ready again within a few seconds.
+            // If it's still busy after that, an earlier run probably left a job open (some printers
+            // hold on to one until they're switched off), so delete it and keep trying.
+            if (resp.StatusCode == HttpStatusCode.ServiceUnavailable && waiting.Elapsed < TimeSpan.FromSeconds(30))
             {
+                if (!clearedLeftovers && waiting.Elapsed > TimeSpan.FromSeconds(5))
+                {
+                    clearedLeftovers = true;
+                    await EndLeftoverJobsAsync(ct);
+                }
                 await Task.Delay(1000, ct);
                 continue;
             }
@@ -141,17 +150,35 @@ sealed class EsclClient : IDisposable
         }
     }
 
-    public async Task CancelJobAsync(Uri job)
+    /// <summary>
+    /// Deletes the job on the printer. Do this whenever a job is finished with, after the last page
+    /// as well as on errors and cancels: a printer that still thinks a job is open turns new jobs
+    /// away, and some only let go of it when they're switched off and on again.
+    /// </summary>
+    public async Task EndJobAsync(Uri job)
     {
         try
         {
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             using var resp = await _http.DeleteAsync(new Uri(job.AbsoluteUri.TrimEnd('/')), timeout.Token);
+            if (_debug) Console.Error.WriteLine($"[debug] DELETE {job.AbsolutePath} -> {(int)resp.StatusCode}");
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
-            // Best effort: the printer times the job out on its own anyway.
+            // Best effort: if the printer has gone away there's nothing left to tidy up.
+            if (_debug) Console.Error.WriteLine($"[debug] DELETE {job.AbsolutePath}: {ex.Message}");
         }
+    }
+
+    async Task EndLeftoverJobsAsync(CancellationToken ct)
+    {
+        var leftovers = (await GetStatusAsync(ct)).Jobs.Where(j => j.Active).ToList();
+        if (leftovers.Count == 0) return;
+
+        Console.WriteLine(leftovers.Count == 1
+            ? "The scanner is still holding an unfinished job. Clearing it..."
+            : $"The scanner is still holding {leftovers.Count} unfinished jobs. Clearing them...");
+        foreach (var j in leftovers) await EndJobAsync(JobUri(new Uri(BaseUri, j.Uri)));
     }
 
     public void Dispose() => _http.Dispose();
@@ -194,7 +221,8 @@ sealed class EsclClient : IDisposable
                 RemoteCertificateValidationCallback = (_, _, _, _) => true,
             },
         };
-        // Long timeout: high-resolution scans can take a minute or more per page.
-        return new HttpClient(handler) { Timeout = TimeSpan.FromMinutes(5) };
+        // Long timeout: the printer sends nothing until the page is scanned, and a 1200 dpi
+        // colour page on the glass takes around five minutes on a WF-2950.
+        return new HttpClient(handler) { Timeout = TimeSpan.FromMinutes(15) };
     }
 }

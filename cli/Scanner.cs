@@ -1,8 +1,10 @@
+using System.ComponentModel;
+using System.Diagnostics;
 using System.Text;
 using System.Xml;
 using System.Xml.Linq;
 
-namespace EsclScan;
+namespace BabyEpson;
 
 static class Scanner
 {
@@ -30,8 +32,8 @@ static class Scanner
         var settings = BuildSettings(caps, inputSource, duplex, colour, dpi, format, width, height);
         if (o.Debug) Console.Error.WriteLine($"[debug] scan settings\n{settings}\n");
 
-        var job = await client.CreateJobAsync(settings, ct);
         var stem = OutputStem(o.Output);
+        var job = await client.CreateJobAsync(settings, ct);
         var saved = new List<string>();
 
         try
@@ -60,10 +62,10 @@ static class Scanner
                 if (inputSource == "Platen") break;
             }
         }
-        catch (OperationCanceledException)
+        finally
         {
-            await client.CancelJobAsync(job);
-            throw;
+            // Done, failed or cancelled, the printer needs telling, or the next scan finds it busy.
+            await client.EndJobAsync(job);
         }
 
         if (saved.Count == 0)
@@ -82,8 +84,35 @@ static class Scanner
             saved[0] = single;
         }
 
-        Console.WriteLine(saved.Count == 1 ? $"Saved {saved[0]}" : $"Saved {saved.Count} pages: {string.Join(", ", saved)}");
+        Console.WriteLine(saved.Count == 1
+            ? $"Saved {Tilde(saved[0])}"
+            : $"Saved {saved.Count} pages: {string.Join(", ", saved.Select(Tilde))}");
+        if (o.Open) await OpenInPreviewAsync(saved);
         return 0;
+    }
+
+    static async Task OpenInPreviewAsync(List<string> files)
+    {
+        if (!OperatingSystem.IsMacOS()) return;
+        try
+        {
+            using var open = Process.Start(new ProcessStartInfo("open", ["-a", "Preview", .. files]));
+            if (open is null) return;
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            await open.WaitForExitAsync(timeout.Token);
+        }
+        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or OperationCanceledException)
+        {
+            Console.Error.WriteLine($"Couldn't open Preview ({ex.Message})");
+        }
+    }
+
+    static readonly string Home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+
+    static string Tilde(string path)
+    {
+        var full = Path.GetFullPath(path);
+        return Home.Length > 0 && full.StartsWith(Home + "/") ? "~" + full[Home.Length..] : full;
     }
 
     static (InputCaps Caps, string InputSource, bool Duplex) PickSource(Capabilities caps, ScannerStatus status, SourceChoice choice)
@@ -194,7 +223,10 @@ static class Scanner
 
     static string OutputStem(string? requested)
     {
-        if (string.IsNullOrWhiteSpace(requested)) return $"scan-{DateTime.Now:yyyyMMdd-HHmmss}";
+        if (string.IsNullOrWhiteSpace(requested))
+            requested = Path.Combine(Home, "Downloads", $"scan-{DateTime.Now:yyyyMMdd-HHmmss}");
+        else if (requested == "~" || requested.StartsWith("~/"))
+            requested = Home + requested[1..];
 
         var ext = Path.GetExtension(requested).ToLowerInvariant();
         var stem = ext is ".pdf" or ".jpg" or ".jpeg" or ".png" or ".tif" or ".tiff"

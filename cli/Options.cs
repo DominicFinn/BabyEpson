@@ -1,4 +1,4 @@
-namespace EsclScan;
+namespace BabyEpson;
 
 enum SourceChoice { Auto, Flatbed, Feeder, Duplex }
 enum ColourChoice { Colour, Grey, BlackAndWhite }
@@ -12,6 +12,7 @@ sealed class Options
     public bool ShowCaps { get; private set; }
     public bool ForceHttp { get; private set; }
     public bool Debug { get; private set; }
+    public bool Open { get; private set; } = true;
     public string? Host { get; private set; }
     public string? Output { get; private set; }
     public string? ResourcePath { get; private set; }
@@ -46,6 +47,9 @@ sealed class Options
                     break;
                 case "--debug":
                     o.Debug = true;
+                    break;
+                case "--no-open":
+                    o.Open = false;
                     break;
                 case "--host":
                     o.Host = Value();
@@ -114,10 +118,14 @@ sealed class Options
     public static void PrintUsage(TextWriter w)
     {
         w.WriteLine("""
-            escl-scan: scan from a network printer over eSCL (AirScan / Mopria Scan)
+            BabyEpson: Epson Scan without the awful bloatware.
+            Part of the League Against Awful Printer Software (LAAPS).
+
+            Scans from a network printer over eSCL (AirScan / Mopria Scan), saves the scan
+            to your Downloads folder and opens it in Preview.
 
             Usage:
-              escl-scan [host] [options]
+              babyepson [host] [options]
 
             With no host, it looks for a scanner on the network and uses it if there's only one.
             Paper in the document feeder is scanned from there; otherwise it scans the glass.
@@ -131,7 +139,8 @@ sealed class Options
               --colour <c>        colour (default), grey, bw
               --format <f>        pdf (default), jpeg
               --size <s>          a4 (default), letter, max
-              -o, --out <name>    Output file name without extension, default scan-<date>-<time>
+              -o, --out <name>    Output file name without extension, default ~/Downloads/scan-<date>-<time>
+              --no-open           Don't open the scan in Preview
               --http              Use plain http instead of trying https first
               --path <p>          eSCL path on the printer, default eSCL
               --debug             Print the XML going back and forth

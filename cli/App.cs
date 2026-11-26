@@ -1,4 +1,4 @@
-namespace EsclScan;
+namespace BabyEpson;
 
 static class App
 {
@@ -12,7 +12,8 @@ static class App
                 Console.WriteLine("No eSCL scanners found. " + Discovery.NotFoundHint);
                 return 1;
             }
-            foreach (var s in found) Console.WriteLine($"{s.Model}  {s.Host}/{s.ResourcePath}");
+            // Tab separated: the Mac app reads this to fill its scanner list.
+            foreach (var s in found) Console.WriteLine($"{s.Model}\t{s.Host}/{s.ResourcePath}");
             return 0;
         }
 

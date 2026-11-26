@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A WF-2950 after a glass scan whose job was never deleted: the page has been collected,
+     but the job is still Processing and the printer turns new jobs away. -->
+<scan:ScannerStatus xmlns:scan="http://schemas.hp.com/imaging/escl/2011/05/03" xmlns:pwg="http://www.pwg.org/schemas/2010/12/sm">
+  <pwg:Version>2.9</pwg:Version>
+  <pwg:State>Processing</pwg:State>
+  <scan:AdfState>ScannerAdfEmpty</scan:AdfState>
+  <scan:Jobs>
+    <scan:JobInfo>
+      <pwg:JobUuid>09477d19-e165-48be-820e-75d351e46c61</pwg:JobUuid>
+      <pwg:JobUri>/eSCL/ScanJobs/09477d19-e165-48be-820e-75d351e46c61</pwg:JobUri>
+      <scan:Age>259</scan:Age>
+      <pwg:ImagesCompleted>1</pwg:ImagesCompleted>
+      <pwg:JobState>Processing</pwg:JobState>
+    </scan:JobInfo>
+    <scan:JobInfo>
+      <pwg:JobUuid>30f54d16-46f9-454b-a72c-e2a1a85c2988</pwg:JobUuid>
+      <pwg:JobUri>/eSCL/ScanJobs/30f54d16-46f9-454b-a72c-e2a1a85c2988</pwg:JobUri>
+      <scan:Age>600</scan:Age>
+      <pwg:ImagesCompleted>1</pwg:ImagesCompleted>
+      <pwg:JobState>Canceled</pwg:JobState>
+    </scan:JobInfo>
+  </scan:Jobs>
+</scan:ScannerStatus>

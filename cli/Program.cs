@@ -1,4 +1,5 @@
-using EsclScan;
+using System.Runtime.InteropServices;
+using BabyEpson;
 
 Options opts;
 try
@@ -19,12 +20,18 @@ if (opts.Help)
     return 0;
 }
 
+// Ctrl+C, the app's Cancel button, quitting the app and closing the terminal all land here.
+// Cancelling (rather than letting the signal kill us) gives the scan job a chance to be
+// deleted on the printer, so it isn't left holding a half-finished job.
 using var cts = new CancellationTokenSource();
-Console.CancelKeyPress += (_, e) =>
+void Stop(PosixSignalContext context)
 {
-    e.Cancel = true;
+    context.Cancel = true;
     cts.Cancel();
-};
+}
+using var sigint = PosixSignalRegistration.Create(PosixSignal.SIGINT, Stop);
+using var sigterm = PosixSignalRegistration.Create(PosixSignal.SIGTERM, Stop);
+using var sighup = PosixSignalRegistration.Create(PosixSignal.SIGHUP, Stop);
 
 try
 {

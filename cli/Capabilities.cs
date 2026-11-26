@@ -1,7 +1,7 @@
 using System.Xml;
 using System.Xml.Linq;
 
-namespace EsclScan;
+namespace BabyEpson;
 
 /// <summary>What one input source (glass or feeder) can do. Sizes are in 1/300 inch, the eSCL unit.</summary>
 sealed class InputCaps
@@ -90,15 +90,26 @@ sealed class Capabilities
     }
 }
 
-sealed record ScannerStatus(string? State, string? AdfState)
+/// <summary>A scan job the printer lists in its status. Uri is usually just a path, like /eSCL/ScanJobs/123.</summary>
+sealed record JobInfo(string Uri, string? State)
 {
-    public static ScannerStatus Unknown { get; } = new(null, null);
+    public bool Active => State is "Processing" or "Pending";
+}
+
+sealed record ScannerStatus(string? State, string? AdfState, IReadOnlyList<JobInfo> Jobs)
+{
+    public static ScannerStatus Unknown { get; } = new(null, null, []);
 
     public static ScannerStatus Parse(string xml)
     {
         var root = XDocument.Parse(xml).Root;
         if (root is null) return Unknown;
-        return new ScannerStatus(Xml.Text(root, "State"), Xml.Descendants(root, "AdfState").FirstOrDefault()?.Value.Trim());
+
+        var jobs = Xml.Descendants(root, "JobInfo")
+            .Select(j => new JobInfo(Xml.Text(j, "JobUri") ?? "", Xml.Text(j, "JobState")))
+            .Where(j => j.Uri.Length > 0)
+            .ToList();
+        return new ScannerStatus(Xml.Text(root, "State"), Xml.Descendants(root, "AdfState").FirstOrDefault()?.Value.Trim(), jobs);
     }
 
     public bool AdfLoaded => AdfState == "ScannerAdfLoaded";

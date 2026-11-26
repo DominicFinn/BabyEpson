@@ -1,5 +1,7 @@
 bin/
 obj/
+build/
+.build/
+.swiftpm/
 scan-*.pdf
 scan-*.jpg
-.claude/

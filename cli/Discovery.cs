@@ -2,7 +2,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text;
 
-namespace EsclScan;
+namespace BabyEpson;
 
 sealed record FoundScanner(string Name, string Model, string Host, string ResourcePath);
 

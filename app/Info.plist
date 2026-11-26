@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleName</key>
+	<string>BabyEpson</string>
+	<key>CFBundleDisplayName</key>
+	<string>BabyEpson</string>
+	<key>CFBundleIdentifier</key>
+	<string>io.github.dominicfinn.babyepson</string>
+	<key>CFBundleExecutable</key>
+	<string>BabyEpson</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.0.0</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.0</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.utilities</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSHumanReadableCopyright</key>
+	<string>Epson Scan without the awful bloatware. Part of the League Against Awful Printer Software (LAAPS).</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>BabyEpson finds your printer on the local network and talks to it directly to scan.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_uscan._tcp</string>
+		<string>_uscans._tcp</string>
+	</array>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>BabyEpson saves your scans to the Downloads folder.</string>
+</dict>
+</plist>

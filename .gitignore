@@ -1,0 +1,5 @@
+bin/
+obj/
+scan-*.pdf
+scan-*.jpg
+.claude/
